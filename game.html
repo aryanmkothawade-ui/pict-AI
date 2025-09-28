@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Mini Alexa — Your Voice Friend</title>
+<style>
+  :root{
+    --bg1:#ffecd2; --bg2:#fcb69f; --card:#ffffff;
+    --accent:#6c63ff; --accent-2:#00c2ff;
+    --muted:#666;
+  }
+  html,body{height:100%;margin:0;font-family:Inter, "Comic Sans MS", system-ui, sans-serif;background:linear-gradient(160deg,var(--bg1),var(--bg2)); color:#222;}
+  .wrap{max-width:980px;margin:18px auto;padding:18px;}
+  header{display:flex;align-items:center;gap:16px}
+  .logo{
+    width:84px;height:84px;border-radius:18px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:36px;box-shadow:0 8px 20px rgba(0,0,0,0.12);
+  }
+  h1{margin:0;font-size:1.6rem}
+  p.lead{margin:4px 0 18px;color:var(--muted)}
+
+  .grid{display:grid;grid-template-columns: 360px 1fr; gap:18px; align-items:start;}
+  .card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 8px 24px rgba(12,12,30,0.08);}
+
+  /* assistant column */
+  .assistant{display:flex;flex-direction:column;gap:12px;align-items:center}
+  .robot{
+    width:220px;height:220px;border-radius:20px; background:linear-gradient(180deg,#fff,#f2f4ff);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+    box-shadow:0 12px 28px rgba(0,0,0,0.12);
+  }
+
+  .ears{position:absolute;top:10px; left:18px; right:18px; display:flex;justify-content:space-between;}
+  .ear{width:40px;height:18px;border-radius:10px;background:#e6e9ff}
+  .eyes{display:flex;gap:36px;margin-top:12px}
+  .eye{width:36px;height:36px;border-radius:50%;background:#222;box-shadow:inset -6px -6px 14px rgba(255,255,255,0.06);}
+  .mouth{margin-top:12px;width:120px;height:34px;border-radius:40px;background:linear-gradient(180deg,#6c63ff,#4a44db);box-shadow:0 6px 18px rgba(76,62,255,0.25);transition:transform .12s ease}
+  .robot.speaking .mouth{transform:scaleY(0.5) translateY(6px);}
+  .status{font-weight:700;color:var(--muted)}
+  .listenPulse{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative; margin-top:12px;}
+  .pulseDot{width:20px;height:20px;border-radius:50%;background:var(--accent);box-shadow:0 8px 20px rgba(108,99,255,0.24);opacity:0.95}
+  .pulse{position:absolute;border-radius:50%;opacity:0.18;animation:pulse 1.6s infinite ease-out}
+  .pulse.p1{width:72px;height:72px;background:var(--accent);}
+  .pulse.p2{width:100px;height:100px;background:var(--accent-2); animation-delay:0.4s}
+
+  @keyframes pulse {from{transform:scale(.6);opacity:.24} to{transform:scale(1.6);opacity:0}}
+
+  .controls{display:flex;gap:8px;margin-top:10px}
+  button.big{padding:12px 16px;border-radius:12px;border:none;font-weight:700;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff;cursor:pointer;box-shadow:0 8px 18px rgba(108,99,255,0.15)}
+  button.ghost{background:transparent;border:2px solid rgba(0,0,0,0.06);padding:10px;border-radius:12px;cursor:pointer}
+  button.small{padding:8px 10px;border-radius:10px;border:none;background:#f0f4ff;cursor:pointer}
+
+  /* conversation log */
+  .log{display:flex;flex-direction:column;gap:10px;overflow:auto;height:420px;padding:12px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfcff)}
+  .bubble{max-width:78%;padding:10px 12px;border-radius:12px;box-shadow:0 6px 14px rgba(8,12,30,0.04)}
+  .user{align-self:flex-end;background:linear-gradient(90deg,#ffeaa7,#ffd28a);color:#222;border-bottom-right-radius:4px}
+  .bot{align-self:flex-start;background:linear-gradient(90deg,#eef6ff,#e6f0ff);color:#122; border-bottom-left-radius:4px}
+  .meta{font-size:0.78rem;color:var(--muted);margin-top:4px}
+
+  /* right column */
+  .right-top{display:flex;gap:12px;flex-direction:column}
+  .quick{display:flex;gap:8px;flex-wrap:wrap}
+  .quick button{padding:10px 12px;border-radius:10px;background:linear-gradient(90deg,#fff,#f6f9ff);border:1px solid rgba(0,0,0,0.04);cursor:pointer}
+  .teach input{padding:10px;border-radius:8px;border:1px solid #e6e9ff;margin-bottom:8px;width:100%}
+  .teach .row{display:flex;gap:8px}
+  .smallNote{font-size:0.86rem;color:var(--muted)}
+
+  footer{margin-top:18px;text-align:center;color:var(--muted);font-size:0.9rem}
+
+  @media (max-width:880px){
+    .grid{grid-template-columns:1fr; align-items:stretch}
+    .robot{width:180px;height:180px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">VA</div>
+    <div>
+      <h1>Mini Alexa — Your Voice Friend</h1>
+      <p class="lead">Talk to it — tell jokes, do math, play a quiz, teach responses. Works best in Chrome (allow microphone).</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card assistant">
+      <div class="robot" id="robot">
+        <div class="ears"><div class="ear"></div><div class="ear"></div></div>
+        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+        <div class="mouth"></div>
+      </div>
+
+      <div class="status" id="statusText">Press 🎤 to talk or click a quick action</div>
+
+      <div class="listenPulse" id="pulseWrap" style="display:none">
+        <div class="pulse p1"></div><div class="pulse p2"></div>
+        <div class="pulseDot"></div>
+      </div>
+
+      <div class="controls">
+        <button class="big" id="micBtn">🎤 Talk</button>
+        <button class="ghost" id="stopBtn">⏹ Stop</button>
+        <button class="small" id="helpBtn">❓ Help</button>
+      </div>
+
+      <div class="card" style="width:100%;margin-top:10px;padding:12px;">
+        <div class="smallNote">Quick commands (click):</div>
+        <div class="quick" style="margin-top:8px">
+          <button data-cmd="tell me a joke">Tell a joke</button>
+          <button data-cmd="play quiz">Play quiz</button>
+          <button data-cmd="give me a fun fact">Fun fact</button>
+          <button data-cmd="what is 7 plus 5">Math example</button>
+          <button data-cmd="help">Help</button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Conversation</strong>
+          <small class="smallNote">Microphone status: <span id="micStatus">idle</span></small>
+        </div>
+        <div class="log" id="log"></div>
+      </div>
+
+      <div class="card teach">
+        <strong>Teach the Assistant</strong>
+        <div class="smallNote">Add a phrase (exact match) and how assistant should reply. Useful for classroom phrases.</div>
+        <input id="teachPhrase" placeholder="Kid says (e.g. 'good morning')">
+        <input id="teachReply" placeholder="Assistant reply (e.g. 'Good morning!')">
+        <div class="row" style="margin-top:8px">
+          <button class="big" id="teachSave" style="flex:1">Save</button>
+          <button class="ghost" id="clearTaught">Clear</button>
+        </div>
+        <div id="taughtList" style="margin-top:10px;font-size:0.9rem;color:var(--muted)"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Tip: best experience in Chrome. Allow microphone when prompted.</footer>
+</div>
+
+<script>
+/* ====== Mini Alexa Web App (single file) ====== */
+
+/* Utility & state */
+const logEl = document.getElementById('log');
+const statusText = document.getElementById('statusText');
+const micStatusEl = document.getElementById('micStatus');
+const pulseWrap = document.getElementById('pulseWrap');
+const robotEl = document.getElementById('robot');
+
+let recognition = null;
+let listening = false;
+let quizActive = false;
+let quizIndex = 0, quizScore = 0;
+let lastUtter = null;
+let taught = {}; // phrase -> reply
+
+/* Sample data */
+const jokes = [
+  "Why did the computer go to the doctor? Because it had a virus! ",
+  "Why was the robot so bad at soccer? It kept stopping to recharge! ",
+  "What do you call a sleeping computer? A 'nap'-top! ",
+  "Why was the computer cold It left its Windows open.",
+  "Why did the smartphone go to school? It wanted to improve its 'app-titude'! ",
+  
+];
+const facts = [
+  "The Earth is the third planet from the Sun.",
+  "A group of stars that form a shape is called a constellation.",
+  "Honey never spoils — archaeologists found edible honey thousands of years old!",
+  "A day on Venus is longer than a year on Venus (it rotates very slowly). "
+];
+const capitals = {
+  'india':'New Delhi',
+  'united states':'Washington, D.C.',
+  'usa':'Washington, D.C.',
+  'france':'Paris',
+  'japan':'Tokyo',
+  'uk':'London',
+  'australia':'Canberra',
+  'brazil':'Brasília'
+};
+
+const quizQuestions = [
+  {
+    q: "Which planet do we live on?",
+    choices: ["Mars", "Earth", "Jupiter"],
+    answer: 1,
+    explain: "Earth is our home planet!"
+  },
+  {
+    q: "What does a robot usually need to run?",
+    choices: ["Battery or power", "Books", "Water"],
+    answer: 0,
+    explain: "Robots need power to work."
+  },
+  {
+    q: "What do you call a place with lots of books?",
+    choices: ["Library", "Park", "Gym"],
+    answer: 0,
+    explain: "A library stores books for reading."
+  }
+];
+
+/* Load taught responses */
+function loadTaught(){
+  try {
+    const raw = localStorage.getItem('miniAlexaTaught');
+    taught = raw ? JSON.parse(raw) : {};
+  } catch(e){ taught = {}; }
+  renderTaught();
+}
+function saveTaught(){
+  localStorage.setItem('miniAlexaTaught', JSON.stringify(taught));
+  renderTaught();
+}
+function renderTaught(){
+  const el = document.getElementById('taughtList');
+  const keys = Object.keys(taught);
+  if(keys.length === 0){ el.innerHTML = '<em>No taught phrases yet</em>'; return; }
+  el.innerHTML = keys.map(k => `<div><strong>${escapeHtml(k)}</strong> → ${escapeHtml(taught[k])}</div>`).join('');
+}
+
+/* Logging */
+function appendUser(text){
+  const d = document.createElement('div'); d.className='bubble user'; d.innerText = text; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+}
+function appendBot(text){
+  const d = document.createElement('div'); d.className='bubble bot'; d.innerText = text; logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+}
+
+/* Speech synthesis */
+function speak(text, opts = {}){
+  if (!('speechSynthesis' in window)) {
+    appendBot(text);
+    return;
+  }
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.rate = opts.rate || 0.95;
+  utt.pitch = opts.pitch || 1;
+  utt.lang = opts.lang || 'en-US';
+  // select a friendly voice if found
+  const voices = speechSynthesis.getVoices();
+  if(voices && voices.length){
+    const v = voices.find(v => /en|google/i.test(v.name)) || voices[0];
+    if(v) utt.voice = v;
+  }
+  utt.onstart = () => { robotEl.classList.add('speaking'); };
+  utt.onend = () => { robotEl.classList.remove('speaking'); };
+  speechSynthesis.cancel(); // stop prior
+  speechSynthesis.speak(utt);
+  appendBot(text);
+  lastUtter = utt;
+}
+
+/* Start/stop mic (SpeechRecognition) */
+function supportsRecognition(){
+  return ('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window);
+}
+
+function setupRecognition(){
+  if(!supportsRecognition()) return null;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const r = new SR();
+  r.interimResults = false;
+  r.maxAlternatives = 1;
+  r.lang = 'en-US';
+  r.onstart = () => { listening = true; pulseWrap.style.display='block'; statusText.innerText='Listening...'; micStatusEl.innerText='listening'; };
+  r.onend = () => { listening = false; pulseWrap.style.display='none'; statusText.innerText='Tap 🎤 to talk'; micStatusEl.innerText='idle'; };
+  r.onerror = (e) => { listening=false; pulseWrap.style.display='none'; statusText.innerText='Error: ' + (e.error || 'speech error'); micStatusEl.innerText='error'; };
+  r.onresult = (ev) => {
+    const res = ev.results[0][0].transcript;
+    appendUser(res);
+    processCommand(res);
+  };
+  return r;
+}
+
+document.getElementById('micBtn').addEventListener('click', ()=> {
+  if(!recognition){
+    speak("Sorry, your browser doesn't support voice recognition. Try Chrome on desktop or Android.");
+    return;
+  }
+  try {
+    recognition.start();
+  } catch(e){}
+});
+document.getElementById('stopBtn').addEventListener('click', ()=> {
+  if(recognition && listening) recognition.stop();
+  pulseWrap.style.display='none';
+  statusText.innerText='Stopped';
+});
+document.getElementById('helpBtn').addEventListener('click', ()=> {
+  const h = `You can say: "Tell me a joke", "Play quiz", "Give me a fun fact", or ask math like "what is 7 plus 5". You can also teach me greetings using the Teach box.`;
+  speak(h);
+});
+
+/* Quick action buttons */
+document.querySelectorAll('.quick button').forEach(b=>{
+  b.addEventListener('click', ()=> {
+    const cmd = b.dataset.cmd;
+    appendUser(cmd);
+    processCommand(cmd);
+  });
+});
+
+/* Teach UI */
+document.getElementById('teachSave').addEventListener('click', ()=>{
+  const phrase = (document.getElementById('teachPhrase').value || '').trim().toLowerCase();
+  const reply = (document.getElementById('teachReply').value || '').trim();
+  if(!phrase || !reply){ alert('Please enter both phrase and reply'); return; }
+  taught[phrase] = reply;
+  saveTaught();
+  document.getElementById('teachPhrase').value=''; document.getElementById('teachReply').value='';
+  speak(`Saved. I'll respond to ${phrase} like this now.`);
+});
+document.getElementById('clearTaught').addEventListener('click', ()=>{
+  if(!confirm('Clear all taught responses?')) return;
+  taught = {}; saveTaught();
+  speak('All taught responses cleared.');
+});
+
+/* Escape for safety in display */
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Command processing */
+function processCommand(textRaw){
+  const text = (textRaw||'').toLowerCase().trim();
+  if(!text) { speak("I didn't hear anything. Try again."); return; }
+
+  // if quiz active, treat differently
+  if(quizActive){
+    // allow voice answer "option 1", "a", or the choice text
+    const idx = parseQuizAnswer(text);
+    if(idx !== null) { checkQuizAnswer(idx); return; }
+    // else maybe user said "stop quiz"
+    if(text.includes('stop') || text.includes('exit')){ quizActive = false; speak('Quiz ended. Score: ' + quizScore); return; }
+  }
+
+  // exact taught phrase
+  if(taught[text]){ speak(taught[text]); return; }
+
+  // basic keywords
+  if(text.includes('joke')){ tellJoke(); return; }
+  if(text.includes('quiz') || text.includes('play quiz')){ startQuiz(); return; }
+  if(text.includes('fun fact') || text.includes('fact')){ tellFact(); return; }
+  if(text.match(/capital of ([a-z ]+)/)){ const m=text.match(/capital of ([a-z ]+)/); const country=m[1].trim(); tellCapital(country); return; }
+  if(text.includes('help') || text.includes('what can you do')){ helpText(); return; }
+
+  // try math parsing
+  if(isMathExpression(text)){
+    computeMathAndReply(text);
+    return;
+  }
+
+  // small canned answers
+  if(text.includes('hello')||text.includes('hi')||text.includes('good morning')){
+    speak("Hello! I'm your Mini Alexa. Try: 'Tell me a joke' or 'Play quiz'.");
+    return;
+  }
+
+  // fallback
+  speak("I didn't understand that. Try: 'Tell me a joke', 'Play quiz', or ask math like 'what is 9 minus 4'.");
+}
+
+/* Math support */
+function isMathExpression(text){
+  // detect numbers or words with plus/minus/times/divided
+  return /\b(\d+|\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))\b.*\b(plus|minus|times|multiplied|divided|over|\+|\-|\*|\/)\b.*\b(\d+|\b(one|two|three|four|five|six|seven|eight|nine|ten))\b/i.test(text)
+    || /\bwhat is\b.*\b(plus|minus|x|times|divided|over)\b/i.test(text);
+}
+function wordsToNumber(s){
+  const map = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+  return s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi, m => map[m.toLowerCase()]);
+}
+function computeMathAndReply(text){
+  // normalize
+  let t = text.toLowerCase();
+  t = wordsToNumber(t);
+  t = t.replace(/what is /,'').replace(/what's /,'');
+  t = t.replace(/multiplied by|times|x/gi, '*').replace(/plus/gi, '+').replace(/minus/gi, '-').replace(/divided by|over/gi,'/').replace(/by /g,'');
+  // extract something like "7 + 5" using regex
+  const m = t.match(/(-?\d+)\s*([+\-*\/])\s*(-?\d+)/);
+  if(!m){ speak("Sorry, I couldn't parse the math. Try 'what is 7 plus 5'."); return; }
+  const a = Number(m[1]), op = m[2], b = Number(m[3]);
+  let res;
+  if(op==='+') res = a+b;
+  else if(op==='-') res = a-b;
+  else if(op==='*') res = a*b;
+  else if(op==='/') res = (b===0 ? 'infinity' : (a/b));
+  speak(`The answer is ${res}.`);
+}
+
+/* Jokes, Facts, Capitals */
+function tellJoke(){ const j = jokes[Math.floor(Math.random()*jokes.length)]; speak(j); }
+function tellFact(){ const f = facts[Math.floor(Math.random()*facts.length)]; speak(f); }
+function tellCapital(countryRaw){
+  const key = countryRaw.toLowerCase();
+  const cap = capitals[key];
+  if(cap) speak(`${cap} is the capital of ${countryRaw}.`);
+  else speak(`I don't know the capital of ${countryRaw}. Try teaching me in the code later.`);
+}
+function helpText(){ speak("I can tell jokes, play a quiz, give fun facts, or do basic math. Click teach to add custom replies."); }
+
+/* Quiz */
+function startQuiz(){
+  quizActive = true; quizIndex = 0; quizScore = 0;
+  speak("Starting the quiz! Answer by clicking a choice or saying A, B, or C.");
+  showQuizQuestion();
+}
+function showQuizQuestion(){
+  const q = quizQuestions[quizIndex];
+  const text = `${q.q} Is it A: ${q.choices[0]}, B: ${q.choices[1]}, or C: ${q.choices[2]}?`;
+  // display UI in log
+  appendBot("Quiz: " + q.q + "\nA) " + q.choices[0] + "  B) " + q.choices[1] + "  C) " + q.choices[2]);
+  speak(text);
+  // create choice buttons in conversation (so kids can click)
+  const container = document.createElement('div'); container.style.display='flex'; container.style.gap='8px';
+  [0,1,2].forEach(i=>{
+    const btn = document.createElement('button');
+    btn.innerText = String.fromCharCode(65+i) + ". " + q.choices[i];
+    btn.style.flex='1'; btn.style.padding='10px'; btn.style.borderRadius='8px';
+    btn.onclick = ()=>{ checkQuizAnswer(i); };
+    container.appendChild(btn);
+  });
+  logEl.appendChild(container); logEl.scrollTop = logEl.scrollHeight;
+}
+function parseQuizAnswer(text){
+  text = text.toLowerCase();
+  if(text.match(/\b(a|option a|one|1)\b/)) return 0;
+  if(text.match(/\b(b|option b|two|2)\b/)) return 1;
+  if(text.match(/\b(c|option c|three|3)\b/)) return 2;
+  // also check if text contains choice words
+  const q = quizQuestions[quizIndex];
+  for(let i=0;i<q.choices.length;i++){ if(text.includes(q.choices[i].toLowerCase())) return i; }
+  return null;
+}
+function checkQuizAnswer(idx){
+  const q = quizQuestions[quizIndex];
+  if(idx === q.answer){
+    quizScore++;
+    speak("Correct! " + q.explain);
+  } else {
+    speak("Oops, the correct answer was " + String.fromCharCode(65+q.answer) + ". " + q.explain);
+  }
+  quizIndex++;
+  if(quizIndex < quizQuestions.length){
+    setTimeout(showQuizQuestion, 1200);
+  } else {
+    quizActive = false;
+    speak(`Quiz finished. Your score is ${quizScore} out of ${quizQuestions.length}. Great job!`);
+    appendBot(`Quiz finished. Score: ${quizScore}/${quizQuestions.length}`);
+  }
+}
+
+/* Fallbacks & misc */
+function escapeRegExp(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+
+
+/* Init */
+loadTaught();
+
+/* Initialize speech recognition if supported */
+if(supportsRecognition()){
+  recognition = setupRecognition();
+} else {
+  // friendly note
+  appendBot("Voice recognition not supported in this browser. Try Chrome (desktop or Android).");
+}
+
+/* On load, announce */
+window.addEventListener('load', ()=>{
+  appendBot("Hi! I'm Mini Alexa. Click 🎤 and say: Tell me a joke, Play quiz, or ask math like 'what is 6 plus 4'.");
+});
+
+</script>
+</body>
+</html>
